@@ -311,7 +311,7 @@ function campaignNumbers(site) {
 }
 
 function goalBar(goal) {
-  return `<div class="goal-bar" role="progressbar" aria-label="Progress toward ${escapeHtml(goal.name)}" aria-valuemin="0" aria-valuemax="${goal.amount}" aria-valuenow="${goal.funded}"><span style="width: ${goal.width}%"></span></div>`;
+  return `<div class="goal-bar" role="progressbar" aria-label="Progress toward ${escapeHtml(goal.name)}" aria-valuemin="0" aria-valuemax="${goal.amount}" aria-valuenow="${goal.funded}"><span style="width: ${goal.width}%${goal.funded > 0 ? '' : '; min-width: 0'}"></span></div>`;
 }
 
 function campaignHeroLine(site) {
@@ -430,7 +430,7 @@ function campaignBreakdown(site) {
   ].filter((part) => part.value > 0);
 
   const goalItems = n.goals.map((goal) => `<li class="goal-list__item${goal.met ? ' is-met' : ''}">
-            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">$${n.money(goal.funded)} of $${n.money(goal.amount)}${goal.met ? ' · reached' : ''}</span></p>
+            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">$${n.money(goal.funded)} of $${n.money(goal.amount)}${goal.met ? ' · reached' : goal.projected ? ' · estimate' : ''}</span></p>
             ${goalBar(goal)}
           </li>`).join('\n          ');
 
