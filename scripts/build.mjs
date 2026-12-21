@@ -301,6 +301,7 @@ function campaignNumbers(site) {
     return {
       name: goal.name || goal.title || 'our next micro-goal', title: goal.title || goal.name || 'Micro-goal',
       description: goal.description || '', kind: goal.kind || 'micro',
+      short: goal.short || goal.title || goal.name || 'Micro-goal', projected: goal.projected === true,
       amount, funded, met: amount > 0 && funded >= amount,
       width: amount > 0 ? Math.min(100, Math.round((funded / amount) * 1000) / 10) : 0,
     };
@@ -334,9 +335,58 @@ function campaignSummary(site) {
   const before = [n.taxes > 0 ? `setting aside ${n.taxPercent}% for taxes ($${n.money(n.taxes)})` : '', ...covered].filter(Boolean);
   const lead = before.length ? `After ${before.join(' and ')}, everything else` : 'Everything';
   const what = n.current.description || n.current.name;
+  const meter = milestoneMeter(n);
+  if (meter) {
+    return `<p class="back-strip__raised"><strong>$${n.money(n.total)}</strong> raised · $${n.money(meter.toGo)} to go until ${escapeHtml(n.current.name)} is funded${asOf}</p>
+      ${meter.html}
+      <p>${lead} goes to our next micro-goal: ${escapeHtml(what)}.${more}</p>`;
+  }
   return `<p class="back-strip__raised"><strong>$${n.money(n.current.funded)}</strong> of $${n.money(n.current.amount)} toward ${escapeHtml(n.current.name)}${asOf}</p>
       ${goalBar(n.current)}
       <p>We’ve raised $${n.money(n.total)} in total. ${lead} goes to our next micro-goal: ${escapeHtml(what)}.${more}</p>`;
+}
+
+// One meter for every goal in order. Each goal's line sits at the total backers must give to finish it,
+// with the tax set-aside included, so a line is reached exactly when the goal is funded.
+// A goal with "projected": true in src/site.json is drawn as a dashed estimate.
+function milestoneMeter(n) {
+  const keep = 1 - n.taxPercent / 100;
+  if (keep <= 0) return null;
+  let sum = 0;
+  const stops = n.goals.filter((goal) => goal.amount > 0).map((goal) => {
+    sum += goal.amount;
+    return { ...goal, at: Math.ceil(sum / keep) };
+  });
+  if (stops.length < 2) return null;
+  const max = stops[stops.length - 1].at;
+  const pct = (value) => Math.max(0, Math.min(100, Math.round((value / max) * 1000) / 10));
+  const next = stops.find((stop) => !stop.met) || null;
+  const firstProjected = stops.findIndex((stop) => stop.projected);
+  const projected = firstProjected > 0
+    ? `<span class="milestones__projected" style="left: ${pct(stops[firstProjected - 1].at)}%"></span>` : '';
+  const ticks = stops.map((stop, i) => {
+    const cls = ['milestones__tick', stop.met ? 'is-met' : '', stop.projected && !stop.met ? 'is-projected' : '',
+      i === stops.length - 1 ? 'is-last' : ''].filter(Boolean).join(' ');
+    const label = `${stop.met ? '✓ ' : ''}${escapeHtml(stop.short)}${stop.projected ? ' (est.)' : ''}`;
+    return `<span class="${cls}" style="left: ${pct(stop.at)}%" aria-hidden="true"><span class="milestones__label">${label}</span></span>`;
+  }).join('');
+  const items = stops.map((stop) => {
+    const state = stop.met ? 'met' : stop === next ? 'current' : stop.projected ? 'projected' : 'upcoming';
+    const icon = { met: '✓', current: '→', projected: '○', upcoming: '○' }[state];
+    const status = { met: 'reached', current: 'in progress', projected: 'estimate', upcoming: 'up next' }[state];
+    return `<li class="milestones__item is-${state}"><span class="milestones__icon" aria-hidden="true">${icon}</span><span>${escapeHtml(stop.title)} <span class="milestones__status">· ${status}</span></span><span class="milestones__amount">$${n.money(stop.amount)} · funded at $${n.money(stop.at)}</span></li>`;
+  }).join('');
+  const valueText = `$${n.money(n.total)} raised of $${n.money(max)}.` + (next ? ` Next goal: ${next.title}, funded at $${n.money(next.at)}.` : '');
+  const html = `<div class="milestones">
+        <div class="milestones__meter">
+          <div class="milestones__track" role="progressbar" aria-label="Progress toward our goals, in order" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(n.total, max)}" aria-valuetext="${escapeHtml(valueText)}">${projected}<span class="milestones__fill" style="width: ${pct(n.total)}%"></span></div>
+          ${ticks}
+          <span class="milestones__here" style="left: ${pct(n.total)}%" aria-hidden="true">We’re here</span>
+        </div>
+        <ol class="milestones__list" aria-label="Our goals, in order">${items}</ol>
+        <p class="milestones__note">Each line marks the total we need to raise to finish that goal, including the ${n.taxPercent}% we set aside for taxes.${firstProjected > 0 ? ' Dashed parts are estimates.' : ''}</p>
+      </div>`;
+  return { html, toGo: next ? next.at - n.total : 0 };
 }
 
 // A donut chart drawn at build time: one arc per part, a small gap between arcs, the total in the middle.
