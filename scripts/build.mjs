@@ -296,7 +296,7 @@ function campaignNumbers(site, raisedTotal) {
   let left = total - taxes;
   const listed = Array.isArray(c.goals) ? c.goals : [];
   const saved = listed.map((goal) => {
-    const wanted = Math.min(Math.round(num(goal.saved)), Math.round(num(goal.amount)));
+    const wanted = goal.planned === true ? 0 : Math.min(Math.round(num(goal.saved)), Math.round(num(goal.amount)));
     const kept = Math.min(wanted, left);
     if (kept < wanted && raisedTotal === undefined) warn(`src/site.json: "${goal.title}" has more saved than has been raised after taxes`);
     left -= kept;
@@ -304,19 +304,19 @@ function campaignNumbers(site, raisedTotal) {
   });
   const goals = listed.map((goal, index) => {
     const amount = Math.round(num(goal.amount));
-    const added = Math.min(amount - saved[index], left);
+    const added = goal.planned === true ? 0 : Math.min(amount - saved[index], left);
     const funded = saved[index] + added;
     left -= added;
     return {
       name: goal.name || goal.title || 'our next micro-goal', title: goal.title || goal.name || 'Micro-goal',
       description: goal.description || '', kind: goal.kind || 'micro',
-      short: goal.short || goal.title || goal.name || 'Micro-goal', projected: goal.projected === true,
+      short: goal.short || goal.title || goal.name || 'Micro-goal', projected: goal.projected === true, planned: goal.planned === true,
       spent: goal.spent === undefined || goal.spent === '' ? null : Math.min(funded, Math.round(num(goal.spent))),
       amount, funded, met: amount > 0 && funded >= amount,
       width: amount > 0 ? Math.min(100, Math.round((funded / amount) * 1000) / 10) : 0,
     };
   });
-  const current = goals.find((goal) => !goal.met) || null;
+  const current = goals.find((goal) => !goal.met && !goal.planned) || null;
   return { money, total, taxPercent, taxes, goals, current, unassigned: left, asOf: c.as_of || '' };
 }
 
@@ -341,7 +341,7 @@ function campaignView(site) {
   const parts = [
     { label: 'Operating costs and taxes', value: n.taxes - past.taxes + sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
     { label: 'Micro-goals', value: sum(n.goals, 'micro') - sum(past.goals, 'micro'), color: CHART_COLORS.micro },
-    { label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees },
+    { label: savedLabel(year), value: n.unassigned - past.unassigned, color: CHART_COLORS.micro },
   ].filter((part) => part.value > 0);
   const microGoals = n.goals.filter((goal) => goal.kind !== 'business' && goal.funded > 0);
   if (microGoals.length === 1) parts.forEach((part) => { if (part.label === 'Micro-goals') part.label = microGoals[0].title; });
@@ -350,6 +350,7 @@ function campaignView(site) {
   return { n, past, year, before, raised, target, parts, micro, carried, toGo };
 }
 
+const savedLabel = (year) => (/^\d{4}$/.test(year) ? `Saved for ${Number(year) + 1}` : 'Saved for later');
 const roundTo5 = (value) => (value < 5 ? value : Math.round(value / 5) * 5);
 
 function campaignHeroLine(site) {
@@ -368,14 +369,16 @@ function campaignSummary(site) {
   const width = Math.min(100, Math.round((raised / target) * 1000) / 10);
   const next = n.current
     ? `<p class="funds__next"><strong>Next up:</strong> $${n.money(toGo)} more covers ${n.current.funded > 0 ? 'the rest of ' : ''}${escapeHtml(n.current.name)}.</p>`
-    : '<p class="funds__next">Every goal we have set so far is funded. Thank you!</p>';
-  const split = parts.length ? `<p class="funds__title" id="funds-title">Where it goes</p>
+    : raised < target
+      ? `<p class="funds__next"><strong>Almost there:</strong> $${n.money(target - raised)} more reaches our${year ? ` ${escapeHtml(year)}` : ''} goal.</p>`
+      : '<p class="funds__next">We reached our goal. Thank you!</p>';
+  const split = parts.length ? `<p class="funds__title" id="funds-title">How we’re planning to use it</p>
         <div class="funds__split" aria-hidden="true">${parts.map((part) => `<span style="flex-grow: ${part.value}; background: ${part.color}"></span>`).join('')}</div>
         <ul class="funds__legend" aria-labelledby="funds-title">${parts.map((part) => `<li><span class="legend__swatch" style="background: ${part.color}"></span>${escapeHtml(part.label)} <strong>$${n.money(roundTo5(part.value))}</strong></li>`).join('')}</ul>` : '';
   const kept = carried.map((goal) => `<p class="funds__carried">Plus $${n.money(roundTo5(goal.funded))} already saved for ${escapeHtml(goal.name)} before ${escapeHtml(year)}.</p>`).join('');
   const rule = micro
-    ? `Everything after yearly operating costs and taxes goes to our next micro-goal: ${escapeHtml(micro.description || micro.name)}.`
-    : 'Everything after yearly operating costs and taxes goes to our micro-goals.';
+    ? `Operating costs and taxes come first. After that, we hope to fund our next micro-goal: ${escapeHtml(micro.description || micro.name)}. This is our current plan, and it may change as our needs do.`
+    : 'Operating costs and taxes come first. After that, we hope to fund our micro-goals. This is our current plan, and it may change as our needs do.';
   return `<p class="back-strip__raised"><strong>$${n.money(raised)}</strong> raised${when} of our $${n.money(target)} goal${asOf}</p>
       <div class="funds">
         <div class="goal-bar" role="progressbar" aria-label="Raised${when} toward our goal" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(raised, target)}" aria-valuetext="$${n.money(raised)} of $${n.money(target)}"><span style="width: ${width}%${raised > 0 ? '' : '; min-width: 0'}"></span></div>
@@ -423,12 +426,12 @@ function campaignBreakdown(site) {
   const raisedParts = [
     { label: `Set aside for taxes (${n.taxPercent}%)`, value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
     ...n.goals.map((goal, i) => ({ label: goal.title, value: goal.funded - past.goals[i].funded, color: CHART_COLORS[goal.kind] || CHART_COLORS.micro })),
-    ...(n.unassigned > 0 ? [{ label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees }] : []),
+    ...(n.unassigned > 0 ? [{ label: savedLabel(year), value: n.unassigned - past.unassigned, color: CHART_COLORS.micro }] : []),
   ].filter((part) => part.value > 0);
 
   const goalItems = n.goals.map((goal) => `<li class="goal-list__item${goal.met ? ' is-met' : ''}">
-            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">$${n.money(goal.funded)} of $${n.money(goal.amount)}${goal.met ? ' · reached' : goal.projected ? ' · estimate' : ''}${goal.spent === null ? '' : ` · $${n.money(goal.spent)} spent, $${n.money(goal.funded - goal.spent)} set aside`}</span></p>
-            ${goalBar(goal)}
+            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">${goal.planned ? `about $${n.money(goal.amount)} · planned` : `$${n.money(goal.funded)} of $${n.money(goal.amount)}`}${goal.met ? ' · reached' : goal.projected ? ' · estimate' : ''}${goal.spent === null ? '' : ` · $${n.money(goal.spent)} spent, $${n.money(goal.funded - goal.spent)} set aside`}</span></p>
+            ${goal.planned ? '' : goalBar(goal)}
           </li>`).join('\n          ');
 
   const budget = (Array.isArray(c.budget) ? c.budget : []).map((item, index) => ({
@@ -450,16 +453,16 @@ function campaignBreakdown(site) {
   return `<div class="money-grid">
       <div class="money-card">
         <h3>${year ? `Raised in ${escapeHtml(year)}` : 'Raised so far'}</h3>
-        <p class="money-card__note">How every dollar we have received${year ? ` in ${escapeHtml(year)}` : ''} is divided up${asOf}.${carried.map((goal) => ` We also carried over $${n.money(goal.funded)} for ${escapeHtml(goal.name)}.`).join('')}</p>
+        <p class="money-card__note">How we’re planning to use what we’ve received${year ? ` in ${escapeHtml(year)}` : ''}${asOf}, after PayPal fees.${carried.map((goal) => ` We also carried over $${n.money(goal.funded)} for ${escapeHtml(goal.name)}.`).join('')}</p>
         <div class="money-card__chart">
         ${donutChart(raisedParts, 'Raised', `$${n.money(raised)}`, `Donut chart of the $${n.money(raised)} raised${year ? ` in ${escapeHtml(year)}` : ' so far'}. The table beside it lists every amount.`)}
         ${chartLegend(raisedParts)}
         </div>
-        <h4 class="goal-list__title">Our goals, in order</h4>
+        <h4 class="goal-list__title">What we’re planning for</h4>
         <ol class="goal-list">
           ${goalItems}
         </ol>
-        ${target > 0 ? `<p class="goal-list__note">Our $${n.money(target)} goal is what it takes to finish ${carried.length ? 'the rest of ' : ''}this list, plus the ${n.taxPercent}% we set aside for taxes, rounded up to the next $100.</p>` : ''}${c.note ? `
+        ${target > 0 ? `<p class="goal-list__note">Our $${n.money(target)} goal is what it takes to finish ${carried.length ? 'the rest of ' : ''}this list, plus the ${n.taxPercent}% we set aside for taxes, rounded up to the next $100. It’s a projection, not a promise of how each gift will be spent.</p>` : ''}${c.note ? `
         <p class="goal-list__note">${escapeHtml(c.note)}</p>` : ''}
       </div>${planCard}
     </div>`;

@@ -38,10 +38,10 @@
           },
           {
             "title": "Co-op legal review",
-            "result": "in progress, continuing into 2027"
+            "result": "planned for 2027"
           }
         ],
-        "note": ""
+        "note": "The amount raised is after PayPal fees."
       },
       {
         "title": "2025",
@@ -60,16 +60,17 @@
     ]
   },
   "campaign": {
-    "_help": "Crowdfunding numbers for the homepage and the Pebbler page. raised: total collected toward the goals listed here, counting from January 2026 (2025 gifts were spent in 2025 and are on the Financial Transparency page). as_of: the month that total was last updated. tax_percent: share of every dollar set aside for taxes. goals: paid for in the order listed, from whatever is left after taxes; keep yearly operating costs above the micro-goals. saved (optional, on a goal): money already set aside for it, which stays there even when another goal is listed first. spent (optional, on a goal): how much of its money has been paid out. To count one year at a time, set year to that year and raised_before_year to the total raised by the end of the year before; leave raised_before_year empty in the first year. note (optional): a sentence shown under the goals, such as a correction. budget: the full project plan shown in the second chart. Type amounts with commas and no dollar sign.",
+    "_help": "Crowdfunding numbers for the homepage and the Pebbler page. raised: total collected toward the goals listed here, counting from January 2026 (2025 gifts were spent in 2025 and are on the Financial Transparency page). as_of: the month that total was last updated. tax_percent: share of every dollar set aside for taxes. goals: paid for in the order listed, from whatever is left after taxes; keep yearly operating costs above the micro-goals. saved (optional, on a goal): money already set aside for it, which stays there even when another goal is listed first. planned (optional, on a goal): set to true for something we hope to pay for but have not set money aside for; it counts toward the goal total, and leftover money shows as saved for next year. spent (optional, on a goal): how much of its money has been paid out. To count one year at a time, set year to that year and raised_before_year to the total raised by the end of the year before; leave raised_before_year empty in the first year. note (optional): a sentence shown under the goals, such as a correction. budget: the full project plan shown in the second chart. Type amounts with commas and no dollar sign.",
     "raised": "1,750",
     "as_of": "December 2026",
     "year": "2026",
     "raised_before_year": "",
-    "note": "Correction, December 2026: we used to show $1,395 raised and $644 saved for the co-op legal review. Those totals included 2025 gifts we had already spent and missed some of this year’s PayPal gifts, so we’ve fixed both. We also lowered the legal review goal from $2,000 to $1,000. If the review costs less than we raise, the rest goes to our next micro-goal.",
+    "note": "Correction, December 2026: we used to show $1,395 raised and $644 saved for the co-op legal review. Those totals included 2025 gifts we had already spent and missed some of this year’s PayPal gifts, so we’ve fixed both. We also lowered our estimate for the legal review from $2,000 to $1,000.",
     "tax_percent": 18,
     "goals": [
       { "title": "2026 operating costs", "short": "2026 costs", "name": "our 2026 operating costs", "amount": "500", "kind": "business" },
-      { "title": "Co-op legal review", "short": "Legal review", "name": "our co-op legal review", "amount": "1,000", "kind": "micro",
+      { "title": "Co-op legal review", "short": "Legal review", "name": "our co-op legal review", "amount": "1,000",
+        "planned": true, "kind": "micro",
         "description": "a lawyer’s review of our co-op contracts and related legal fees, so we can start offering co-op membership" }
     ],
     "budget": [
