@@ -339,8 +339,7 @@ function campaignView(site) {
   const sum = (list, kind) => list.reduce((total, goal) => total + ((goal.kind === 'business') === (kind === 'business') ? goal.funded : 0), 0);
   const micro = n.goals.find((goal) => goal.kind !== 'business' && !goal.met) || null;
   const parts = [
-    { label: 'Taxes', value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
-    { label: 'Operating costs', value: sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
+    { label: 'Operating costs and taxes', value: n.taxes - past.taxes + sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
     { label: 'Micro-goals', value: sum(n.goals, 'micro') - sum(past.goals, 'micro'), color: CHART_COLORS.micro },
     { label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees },
   ].filter((part) => part.value > 0);
@@ -375,8 +374,8 @@ function campaignSummary(site) {
         <ul class="funds__legend" aria-labelledby="funds-title">${parts.map((part) => `<li><span class="legend__swatch" style="background: ${part.color}"></span>${escapeHtml(part.label)} <strong>$${n.money(roundTo5(part.value))}</strong></li>`).join('')}</ul>` : '';
   const kept = carried.map((goal) => `<p class="funds__carried">Plus $${n.money(roundTo5(goal.funded))} already saved for ${escapeHtml(goal.name)} before ${escapeHtml(year)}.</p>`).join('');
   const rule = micro
-    ? `Everything after taxes and yearly operating costs goes to our next micro-goal: ${escapeHtml(micro.description || micro.name)}.`
-    : 'Everything after taxes and yearly operating costs goes to our micro-goals.';
+    ? `Everything after yearly operating costs and taxes goes to our next micro-goal: ${escapeHtml(micro.description || micro.name)}.`
+    : 'Everything after yearly operating costs and taxes goes to our micro-goals.';
   return `<p class="back-strip__raised"><strong>$${n.money(raised)}</strong> raised${when} of our $${n.money(target)} goal${asOf}</p>
       <div class="funds">
         <div class="goal-bar" role="progressbar" aria-label="Raised${when} toward our goal" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(raised, target)}" aria-valuetext="$${n.money(raised)} of $${n.money(target)}"><span style="width: ${width}%${raised > 0 ? '' : '; min-width: 0'}"></span></div>
@@ -422,7 +421,7 @@ function campaignBreakdown(site) {
   const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
 
   const raisedParts = [
-    { label: `Taxes (${n.taxPercent}% set aside)`, value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
+    { label: `Set aside for taxes (${n.taxPercent}%)`, value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
     ...n.goals.map((goal, i) => ({ label: goal.title, value: goal.funded - past.goals[i].funded, color: CHART_COLORS[goal.kind] || CHART_COLORS.micro })),
     ...(n.unassigned > 0 ? [{ label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees }] : []),
   ].filter((part) => part.value > 0);
