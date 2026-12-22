@@ -65,7 +65,7 @@
     "as_of": "November 2026",
     "year": "2026",
     "raised_before_year": "",
-    "note": "Correction, December 2026: we used to show $644 saved for the co-op legal review. That counted money we had already spent in 2025, so we’ve fixed the total. We also lowered the legal review goal from $2,000 to $1,000.",
+    "note": "Correction, December 2026: we used to show $644 saved for the co-op legal review. That counted money we had already spent in 2025, so we’ve fixed the total. We also lowered the legal review goal from $2,000 to $1,000. If the review costs less than we raise, the rest goes to our next micro-goal.",
     "tax_percent": 18,
     "goals": [
       { "title": "2026 operating costs", "short": "2026 costs", "name": "our 2026 operating costs", "amount": "500", "kind": "business" },
