@@ -30,15 +30,23 @@ share_image_alt: "Pebbler banner: two cartoon penguins leaning out of smartphone
 
 <nav class="page-nav" aria-label="On this page" data-page-nav>
   <div class="container page-nav__inner">
-    <ul class="page-nav__list">
-      <li><a href="#origin-title">Our story</a></li>
-      <li><a href="#open-title">Open &amp; decentralized</a></li>
-      <li><a href="#commit-title">Commitments</a></li>
-      <li><a href="#features-title">Features</a></li>
-      <li><a href="#timeline-title">Timeline</a></li>
-      <li><a href="#roadmap-title">Future releases</a></li>
-      <li><a href="#budget-title">Budget</a></li>
-    </ul>
+    <div class="page-nav__scroller">
+      <button class="page-nav__arrow page-nav__arrow--prev" type="button" tabindex="-1" aria-hidden="true" data-page-nav-prev hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <ul class="page-nav__list">
+        <li><a href="#origin-title">Our story</a></li>
+        <li><a href="#open-title">Open &amp; decentralized</a></li>
+        <li><a href="#commit-title">Commitments</a></li>
+        <li><a href="#features-title">Features</a></li>
+        <li><a href="#timeline-title">Timeline</a></li>
+        <li><a href="#roadmap-title">Future releases</a></li>
+        <li><a href="#budget-title">Budget</a></li>
+      </ul>
+      <button class="page-nav__arrow page-nav__arrow--next" type="button" tabindex="-1" aria-hidden="true" data-page-nav-next hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
     <a class="button page-nav__cta" href="#back-pebbler">Back Pebbler</a>
   </div>
 </nav>

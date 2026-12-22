@@ -805,8 +805,15 @@ body.menu-open { overflow: hidden; }
 /* Long pages: a menu of sections that stays at the top while scrolling, and a back-to-top button */
 .page-nav { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--white); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); }
 .page-nav__inner { display: flex; align-items: center; gap: 16px; }
-.page-nav__list { display: flex; flex: 1; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.page-nav__scroller { position: relative; flex: 1; min-width: 0; }
+.page-nav__list { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-padding: 0 52px; scrollbar-width: none; }
 .page-nav__list::-webkit-scrollbar { display: none; }
+/* Arrows over a fading edge, shown by site.js only on a side that has more links */
+.page-nav__arrow { position: absolute; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; width: 52px; padding: 0; border: 0; color: var(--light-accent); cursor: pointer; }
+.page-nav__arrow[hidden] { display: none; }
+.page-nav__arrow--prev { left: 0; justify-content: flex-start; background: linear-gradient(to right, var(--white) 50%, rgba(255, 255, 255, 0)); }
+.page-nav__arrow--next { right: 0; justify-content: flex-end; background: linear-gradient(to left, var(--white) 50%, rgba(255, 255, 255, 0)); }
+.page-nav__arrow:hover { color: var(--accent); }
 .page-nav__list a { display: block; padding: 16px 12px 13px; border-bottom: 3px solid transparent; color: var(--black); font-size: 0.95rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .page-nav__list li:first-child a { padding-left: 0; }
 .page-nav__list a:hover, .page-nav__list a[aria-current="true"] { border-bottom-color: var(--accent); color: var(--accent); }

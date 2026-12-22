@@ -55,6 +55,38 @@
 
   // ----- Long pages: mark the current section in the page menu, and show a way back up -----
   var pageNav = document.querySelector('[data-page-nav]');
+  var showInPageNav = function () {};
+  if (pageNav) {
+    // When the links don't all fit, show an arrow on each side that has more of them.
+    var navList = pageNav.querySelector('.page-nav__list');
+    var navPrev = pageNav.querySelector('[data-page-nav-prev]');
+    var navNext = pageNav.querySelector('[data-page-nav-next]');
+    if (navList && navPrev && navNext) {
+      var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var slideNav = function (left) {
+        navList.scrollTo({ left: left, behavior: calm.matches ? 'auto' : 'smooth' });
+      };
+      var updateArrows = function () {
+        navPrev.hidden = navList.scrollLeft <= 2;
+        navNext.hidden = navList.scrollLeft + navList.clientWidth >= navList.scrollWidth - 2;
+      };
+      var step = function () { return Math.max(navList.clientWidth - 104, 100); };
+      navPrev.addEventListener('click', function () { slideNav(navList.scrollLeft - step()); });
+      navNext.addEventListener('click', function () { slideNav(navList.scrollLeft + step()); });
+      navList.addEventListener('scroll', updateArrows, { passive: true });
+      window.addEventListener('resize', updateArrows);
+      window.addEventListener('load', updateArrows);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateArrows);
+      updateArrows();
+      // Slide the current section's link to the middle. This moves only the menu, never the page.
+      showInPageNav = function (link) {
+        if (!navList.contains(link)) return;
+        var box = link.getBoundingClientRect();
+        var frame = navList.getBoundingClientRect();
+        slideNav(navList.scrollLeft + box.left - frame.left - (frame.width - box.width) / 2);
+      };
+    }
+  }
   if (pageNav && 'IntersectionObserver' in window) {
     var pairs = [];
     Array.prototype.forEach.call(pageNav.querySelectorAll('a[href^="#"]'), function (link) {
@@ -66,8 +98,10 @@
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         pairs.forEach(function (pair) {
-          if (pair.section === entry.target) pair.link.setAttribute('aria-current', 'true');
-          else pair.link.removeAttribute('aria-current');
+          if (pair.section === entry.target) {
+            pair.link.setAttribute('aria-current', 'true');
+            showInPageNav(pair.link);
+          } else pair.link.removeAttribute('aria-current');
         });
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
