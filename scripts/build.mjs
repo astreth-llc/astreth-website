@@ -278,30 +278,40 @@ function newsletterForm(site) {
 
 // ----- Crowdfunding numbers (src/site.json → "campaign") -----
 // raised is the total collected. tax_percent of it is set aside for taxes. What is left pays for the
-// goals in order (first this year's business expenses, then each micro-goal), one after the other.
+// goals in order (yearly operating costs, then each micro-goal). Money marked as saved for a goal stays with it.
 const CHART_COLORS = {
   // Fixed colour per category, shared by both charts, checked for colour-blind separation.
   micro: '#6250d6', taxes: '#1baf7a', margin: '#eb6834', fees: '#2a78d6', business: '#eda100', marketing: '#e87ba4',
 };
 const CHART_ORDER = ['#6250d6', '#1baf7a', '#eb6834', '#2a78d6', '#eda100', '#e87ba4'];
 
-function campaignNumbers(site) {
+function campaignNumbers(site, raisedTotal) {
   const c = site.campaign || {};
   const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
   const money = (value) => Math.round(value).toLocaleString('en-US');
-  const total = Math.round(num(c.raised));
+  const total = raisedTotal === undefined ? Math.round(num(c.raised)) : raisedTotal;
   const taxPercent = num(c.tax_percent);
   if (taxPercent > 100) warn(`src/site.json: campaign.tax_percent is ${taxPercent}; it should be between 0 and 100`);
   const taxes = Math.min(total, Math.round(total * taxPercent / 100));
   let left = total - taxes;
-  const goals = (Array.isArray(c.goals) ? c.goals : []).map((goal) => {
+  const listed = Array.isArray(c.goals) ? c.goals : [];
+  const saved = listed.map((goal) => {
+    const wanted = Math.min(Math.round(num(goal.saved)), Math.round(num(goal.amount)));
+    const kept = Math.min(wanted, left);
+    if (kept < wanted && raisedTotal === undefined) warn(`src/site.json: "${goal.title}" has more saved than has been raised after taxes`);
+    left -= kept;
+    return kept;
+  });
+  const goals = listed.map((goal, index) => {
     const amount = Math.round(num(goal.amount));
-    const funded = Math.min(amount, left);
-    left -= funded;
+    const added = Math.min(amount - saved[index], left);
+    const funded = saved[index] + added;
+    left -= added;
     return {
       name: goal.name || goal.title || 'our next micro-goal', title: goal.title || goal.name || 'Micro-goal',
       description: goal.description || '', kind: goal.kind || 'micro',
       short: goal.short || goal.title || goal.name || 'Micro-goal', projected: goal.projected === true,
+      spent: goal.spent === undefined || goal.spent === '' ? null : Math.min(funded, Math.round(num(goal.spent))),
       amount, funded, met: amount > 0 && funded >= amount,
       width: amount > 0 ? Math.min(100, Math.round((funded / amount) * 1000) / 10) : 0,
     };
@@ -314,79 +324,67 @@ function goalBar(goal) {
   return `<div class="goal-bar" role="progressbar" aria-label="Progress toward ${escapeHtml(goal.name)}" aria-valuemin="0" aria-valuemax="${goal.amount}" aria-valuenow="${goal.funded}"><span style="width: ${goal.width}%${goal.funded > 0 ? '' : '; min-width: 0'}"></span></div>`;
 }
 
-function campaignHeroLine(site) {
+// The two bars at the top: what has been raised toward one round target, and where that money goes.
+// The target covers every goal in the list, so changing the order of the goals never moves it.
+function campaignView(site) {
+  const c = site.campaign || {};
   const n = campaignNumbers(site);
+  const keep = 1 - n.taxPercent / 100;
+  const year = String(c.year || '').trim();
+  const before = year ? Math.min(n.total, Math.round(Number(String(c.raised_before_year || '').replace(/[^0-9.]/g, '')) || 0)) : 0;
+  const past = campaignNumbers(site, before);
+  const raised = n.total - before;
+  const needed = keep > 0 ? n.goals.reduce((sum, goal) => sum + goal.amount, 0) / keep - before : 0;
+  const target = Math.max(0, Math.ceil(needed / 100) * 100);
+  const sum = (list, kind) => list.reduce((total, goal) => total + ((goal.kind === 'business') === (kind === 'business') ? goal.funded : 0), 0);
+  const micro = n.goals.find((goal) => goal.kind !== 'business' && !goal.met) || null;
+  const parts = [
+    { label: 'Taxes', value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
+    { label: 'Operating costs', value: sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
+    { label: 'Micro-goals', value: sum(n.goals, 'micro') - sum(past.goals, 'micro'), color: CHART_COLORS.micro },
+    { label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees },
+  ].filter((part) => part.value > 0);
+  const microGoals = n.goals.filter((goal) => goal.kind !== 'business' && goal.funded > 0);
+  if (microGoals.length === 1) parts.forEach((part) => { if (part.label === 'Micro-goals') part.label = microGoals[0].title; });
+  const carried = year ? past.goals.filter((goal, i) => goal.kind !== 'business' && goal.funded > 0 && !n.goals[i].met) : [];
+  const toGo = n.current && keep > 0 ? Math.ceil((n.current.amount - n.current.funded) / keep / 10) * 10 : 0;
+  return { n, year, before, raised, target, parts, micro, carried, toGo };
+}
+
+const roundTo5 = (value) => (value < 5 ? value : Math.round(value / 5) * 5);
+
+function campaignHeroLine(site) {
+  const { n, year, raised, target } = campaignView(site);
   const asOf = n.asOf ? ` <span class="hero__asof">as of ${escapeHtml(n.asOf)}</span>` : '';
-  const text = n.current && n.current.funded > 0
-    ? `<strong>$${n.money(n.current.funded)}</strong> of $${n.money(n.current.amount)} toward ${escapeHtml(n.current.name)}`
-    : `<strong>$${n.money(n.total)}</strong> raised so far`;
-  return `<p class="hero__raised"><a href="/pebbler#funding">${text}</a>${asOf}</p>`;
+  const goal = target > 0 ? ` of our $${n.money(target)} goal` : ' so far';
+  return `<p class="hero__raised"><a href="/pebbler#funding"><strong>$${n.money(raised)}</strong> raised${year ? ` in ${escapeHtml(year)}` : ''}${goal}</a>${asOf}</p>`;
 }
 
 function campaignSummary(site) {
-  const n = campaignNumbers(site);
+  const { n, year, raised, target, parts, micro, carried, toGo } = campaignView(site);
   const asOf = n.asOf ? ` <span class="back-strip__asof">as of ${escapeHtml(n.asOf)}</span>` : '';
-  const more = ' <a href="#budget-title">See the full breakdown</a>.';
-  if (!n.current) {
-    return `<p class="back-strip__raised"><strong>$${n.money(n.total)}</strong> raised so far${asOf}</p>
-      <p>Every goal we have set so far is funded. Thank you!${more}</p>`;
-  }
-  const covered = n.goals.filter((goal) => goal.met).map((goal) => `covering ${escapeHtml(goal.name)} ($${n.money(goal.amount)})`);
-  const before = [n.taxes > 0 ? `setting aside ${n.taxPercent}% for taxes ($${n.money(n.taxes)})` : '', ...covered].filter(Boolean);
-  const lead = before.length ? `After ${before.join(' and ')}, everything else` : 'Everything';
-  const what = n.current.description || n.current.name;
-  const meter = milestoneMeter(n);
-  if (meter) {
-    return `<p class="back-strip__raised"><strong>$${n.money(n.total)}</strong> raised · $${n.money(meter.toGo)} to go until ${escapeHtml(n.current.name)} is funded${asOf}</p>
-      ${meter.html}
-      <p>${lead} goes to our next micro-goal: ${escapeHtml(what)}.${more}</p>`;
-  }
-  return `<p class="back-strip__raised"><strong>$${n.money(n.current.funded)}</strong> of $${n.money(n.current.amount)} toward ${escapeHtml(n.current.name)}${asOf}</p>
-      ${goalBar(n.current)}
-      <p>We’ve raised $${n.money(n.total)} in total. ${lead} goes to our next micro-goal: ${escapeHtml(what)}.${more}</p>`;
-}
-
-// One meter for every goal in order. Each goal's line sits at the total backers must give to finish it,
-// with the tax set-aside included, so a line is reached exactly when the goal is funded.
-// A goal with "projected": true in src/site.json is drawn as a dashed estimate.
-function milestoneMeter(n) {
-  const keep = 1 - n.taxPercent / 100;
-  if (keep <= 0) return null;
-  let sum = 0;
-  const stops = n.goals.filter((goal) => goal.amount > 0).map((goal) => {
-    sum += goal.amount;
-    return { ...goal, at: Math.ceil(sum / keep) };
-  });
-  if (stops.length < 2) return null;
-  const max = stops[stops.length - 1].at;
-  const pct = (value) => Math.max(0, Math.min(100, Math.round((value / max) * 1000) / 10));
-  const next = stops.find((stop) => !stop.met) || null;
-  const firstProjected = stops.findIndex((stop) => stop.projected);
-  const projected = firstProjected > 0
-    ? `<span class="milestones__projected" style="left: ${pct(stops[firstProjected - 1].at)}%"></span>` : '';
-  const ticks = stops.map((stop, i) => {
-    const cls = ['milestones__tick', stop.met ? 'is-met' : '', stop.projected && !stop.met ? 'is-projected' : '',
-      i === stops.length - 1 ? 'is-last' : ''].filter(Boolean).join(' ');
-    const label = `${stop.met ? '✓ ' : ''}${escapeHtml(stop.short)}${stop.projected ? ' (est.)' : ''}`;
-    return `<span class="${cls}" style="left: ${pct(stop.at)}%" aria-hidden="true"><span class="milestones__label">${label}</span></span>`;
-  }).join('');
-  const items = stops.map((stop) => {
-    const state = stop.met ? 'met' : stop === next ? 'current' : stop.projected ? 'projected' : 'upcoming';
-    const icon = { met: '✓', current: '→', projected: '○', upcoming: '○' }[state];
-    const status = { met: 'reached', current: 'in progress', projected: 'estimate', upcoming: 'up next' }[state];
-    return `<li class="milestones__item is-${state}"><span class="milestones__icon" aria-hidden="true">${icon}</span><span>${escapeHtml(stop.title)} <span class="milestones__status">· ${status}</span></span><span class="milestones__amount">$${n.money(stop.amount)} · funded at $${n.money(stop.at)}</span></li>`;
-  }).join('');
-  const valueText = `$${n.money(n.total)} raised of $${n.money(max)}.` + (next ? ` Next goal: ${next.title}, funded at $${n.money(next.at)}.` : '');
-  const html = `<div class="milestones">
-        <div class="milestones__meter">
-          <div class="milestones__track" role="progressbar" aria-label="Progress toward our goals, in order" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(n.total, max)}" aria-valuetext="${escapeHtml(valueText)}">${projected}<span class="milestones__fill" style="width: ${pct(n.total)}%"></span></div>
-          ${ticks}
-          <span class="milestones__here" style="left: ${pct(n.total)}%" aria-hidden="true">We’re here</span>
-        </div>
-        <ol class="milestones__list" aria-label="Our goals, in order">${items}</ol>
-        <p class="milestones__note">Each line marks the total we need to raise to finish that goal, including the ${n.taxPercent}% we set aside for taxes.${firstProjected > 0 ? ' Dashed parts are estimates.' : ''}</p>
-      </div>`;
-  return { html, toGo: next ? next.at - n.total : 0 };
+  const more = '<a href="#budget-title">See the full breakdown</a>.';
+  const when = year ? ` in ${escapeHtml(year)}` : '';
+  if (!target) return `<p class="back-strip__raised"><strong>$${n.money(raised)}</strong> raised${when || ' so far'}${asOf}</p>\n      <p>${more}</p>`;
+  const width = Math.min(100, Math.round((raised / target) * 1000) / 10);
+  const next = n.current
+    ? `<p class="funds__next"><strong>Next up:</strong> $${n.money(toGo)} more covers ${n.current.funded > 0 ? 'the rest of ' : ''}${escapeHtml(n.current.name)}.</p>`
+    : '<p class="funds__next">Every goal we have set so far is funded. Thank you!</p>';
+  const split = parts.length ? `<p class="funds__title" id="funds-title">Where it goes</p>
+        <div class="funds__split" aria-hidden="true">${parts.map((part) => `<span style="flex-grow: ${part.value}; background: ${part.color}"></span>`).join('')}</div>
+        <ul class="funds__legend" aria-labelledby="funds-title">${parts.map((part) => `<li><span class="legend__swatch" style="background: ${part.color}"></span>${escapeHtml(part.label)} <strong>$${n.money(roundTo5(part.value))}</strong></li>`).join('')}</ul>` : '';
+  const kept = carried.map((goal) => `<p class="funds__carried">Plus $${n.money(roundTo5(goal.funded))} already saved for ${escapeHtml(goal.name)} before ${escapeHtml(year)}.</p>`).join('');
+  const rule = micro
+    ? `Everything after taxes and yearly operating costs goes to our next micro-goal: ${escapeHtml(micro.description || micro.name)}.`
+    : 'Everything after taxes and yearly operating costs goes to our micro-goals.';
+  return `<p class="back-strip__raised"><strong>$${n.money(raised)}</strong> raised${when} of our $${n.money(target)} goal${asOf}</p>
+      <div class="funds">
+        <div class="goal-bar" role="progressbar" aria-label="Raised${when} toward our goal" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(raised, target)}" aria-valuetext="$${n.money(raised)} of $${n.money(target)}"><span style="width: ${width}%${raised > 0 ? '' : '; min-width: 0'}"></span></div>
+        ${next}
+        ${split}
+        ${kept}
+      </div>
+      <p>${rule} ${more}</p>`;
 }
 
 // A donut chart drawn at build time: one arc per part, a small gap between arcs, the total in the middle.
@@ -420,7 +418,7 @@ function chartLegend(parts) {
 
 function campaignBreakdown(site) {
   const c = site.campaign || {};
-  const n = campaignNumbers(site);
+  const { n, year, raised, before, target } = campaignView(site);
   const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
 
   const raisedParts = [
@@ -430,7 +428,7 @@ function campaignBreakdown(site) {
   ].filter((part) => part.value > 0);
 
   const goalItems = n.goals.map((goal) => `<li class="goal-list__item${goal.met ? ' is-met' : ''}">
-            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">$${n.money(goal.funded)} of $${n.money(goal.amount)}${goal.met ? ' · reached' : goal.projected ? ' · estimate' : ''}</span></p>
+            <p class="goal-list__name">${goal.met ? '<span class="goal-list__check" aria-hidden="true">✓</span>' : ''}${escapeHtml(goal.title)} <span class="goal-list__amount">$${n.money(goal.funded)} of $${n.money(goal.amount)}${goal.met ? ' · reached' : goal.projected ? ' · estimate' : ''}${goal.spent === null ? '' : ` · $${n.money(goal.spent)} spent, $${n.money(goal.funded - goal.spent)} set aside`}</span></p>
             ${goalBar(goal)}
           </li>`).join('\n          ');
 
@@ -453,7 +451,7 @@ function campaignBreakdown(site) {
   return `<div class="money-grid">
       <div class="money-card">
         <h3>Raised so far</h3>
-        <p class="money-card__note">Where every dollar we have received has gone${asOf}.</p>
+        <p class="money-card__note">How every dollar we have received since we started is divided up${asOf}.${year ? ` That’s $${n.money(before)} from before ${escapeHtml(year)} and $${n.money(raised)} in ${escapeHtml(year)}.` : ''}</p>
         <div class="money-card__chart">
         ${donutChart(raisedParts, 'Raised', `$${n.money(n.total)}`, `Donut chart of the $${n.money(n.total)} raised so far. The table beside it lists every amount.`)}
         ${chartLegend(raisedParts)}
@@ -462,8 +460,41 @@ function campaignBreakdown(site) {
         <ol class="goal-list">
           ${goalItems}
         </ol>
+        ${target > 0 ? `<p class="goal-list__note">Our $${n.money(target)} goal${year ? ` for ${escapeHtml(year)}` : ''} is what it takes to finish ${year ? 'the rest of ' : ''}this list, plus the ${n.taxPercent}% we set aside for taxes, rounded up to the next $100.</p>` : ''}
       </div>${planCard}
     </div>`;
+}
+
+// ----- Financial Transparency page (src/site.json → "history") -----
+function financialHistory(site) {
+  const years = site.history && Array.isArray(site.history.years) ? site.history.years : [];
+  const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
+  const figure = (value) => (value === undefined || value === '' ? '<span class="year-card__pending">Being finalized</span>' : `About $${num(value).toLocaleString('en-US')}`);
+  return years.map((year) => {
+    const spending = (Array.isArray(year.spending) ? year.spending : []).map((item, index) => ({
+      label: item.name, value: num(item.amount), color: CHART_ORDER[index % CHART_ORDER.length],
+    })).filter((part) => part.value > 0);
+    const spent = spending.reduce((sum, part) => sum + part.value, 0);
+    if (spending.length && year.spent && spent !== num(year.spent)) warn(`src/site.json: history "${year.title}" spending adds up to ${spent}, not ${year.spent}`);
+    const chart = spending.length ? `
+        <h3 class="goal-list__title">What we spent it on</h3>
+        <div class="money-card__chart">
+        ${donutChart(spending, 'Spent', `$${spent.toLocaleString('en-US')}`, `Donut chart of about $${spent.toLocaleString('en-US')} spent. The table beside it lists every category.`)}
+        ${chartLegend(spending)}
+        </div>` : '';
+    const goals = Array.isArray(year.goals) && year.goals.length ? `
+        <h3 class="goal-list__title">Goals</h3>
+        <ul class="year-card__goals">${year.goals.map((goal) => `<li><strong>${escapeHtml(goal.title)}</strong>: ${escapeHtml(goal.result)}</li>`).join('')}</ul>` : '';
+    return `<article class="money-card year-card">
+        <h2 class="year-card__title">${escapeHtml(year.title)}${year.status ? ` <span class="year-card__status">${escapeHtml(year.status)}</span>` : ''}</h2>
+        <dl class="year-card__totals">
+          <div><dt>Raised</dt><dd>${figure(year.raised)}</dd></div>
+          <div><dt>Spent</dt><dd>${figure(year.spent)}</dd></div>
+          <div><dt>Carried over</dt><dd>${figure(year.carried_over)}${year.carried_for ? ` <small>for ${escapeHtml(year.carried_for)}</small>` : ''}</dd></div>
+        </dl>${chart}${goals}${year.note ? `
+        <p class="goal-list__note">${escapeHtml(year.note)}</p>` : ''}
+      </article>`;
+  }).join('\n      ');
 }
 
 function heroMedia(site) {
@@ -693,6 +724,7 @@ async function main() {
     campaign_hero_line: campaignHeroLine(site),
     campaign_summary: campaignSummary(site),
     campaign_breakdown: campaignBreakdown(site),
+    financial_history: financialHistory(site),
     youtube_intro: youtubeEmbed(site),
     contact_form: contactForm(site),
     newsletter_form: newsletterForm(site),
