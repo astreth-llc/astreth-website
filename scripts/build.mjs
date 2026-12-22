@@ -339,7 +339,8 @@ function campaignView(site) {
   const sum = (list, kind) => list.reduce((total, goal) => total + ((goal.kind === 'business') === (kind === 'business') ? goal.funded : 0), 0);
   const micro = n.goals.find((goal) => goal.kind !== 'business' && !goal.met) || null;
   const parts = [
-    { label: 'Operating costs and taxes', value: n.taxes - past.taxes + sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
+    { label: 'Taxes', value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
+    { label: 'Operating costs', value: sum(n.goals, 'business') - sum(past.goals, 'business'), color: CHART_COLORS.business },
     { label: 'Micro-goals', value: sum(n.goals, 'micro') - sum(past.goals, 'micro'), color: CHART_COLORS.micro },
     { label: savedLabel(year), value: n.unassigned - past.unassigned, color: CHART_COLORS.micro },
   ].filter((part) => part.value > 0);
