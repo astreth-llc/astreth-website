@@ -348,7 +348,7 @@ function campaignView(site) {
   if (microGoals.length === 1) parts.forEach((part) => { if (part.label === 'Micro-goals') part.label = microGoals[0].title; });
   const carried = year ? past.goals.filter((goal, i) => goal.kind !== 'business' && goal.funded > 0 && !n.goals[i].met) : [];
   const toGo = n.current && keep > 0 ? Math.ceil((n.current.amount - n.current.funded) / keep / 10) * 10 : 0;
-  return { n, year, before, raised, target, parts, micro, carried, toGo };
+  return { n, past, year, before, raised, target, parts, micro, carried, toGo };
 }
 
 const roundTo5 = (value) => (value < 5 ? value : Math.round(value / 5) * 5);
@@ -418,13 +418,13 @@ function chartLegend(parts) {
 
 function campaignBreakdown(site) {
   const c = site.campaign || {};
-  const { n, year, raised, before, target } = campaignView(site);
+  const { n, past, year, raised, target, carried } = campaignView(site);
   const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
 
   const raisedParts = [
-    { label: `Taxes (${n.taxPercent}% set aside)`, value: n.taxes, color: CHART_COLORS.taxes },
-    ...n.goals.filter((goal) => goal.funded > 0).map((goal) => ({ label: goal.title, value: goal.funded, color: CHART_COLORS[goal.kind] || CHART_COLORS.micro })),
-    ...(n.unassigned > 0 ? [{ label: 'Not yet assigned', value: n.unassigned, color: CHART_COLORS.fees }] : []),
+    { label: `Taxes (${n.taxPercent}% set aside)`, value: n.taxes - past.taxes, color: CHART_COLORS.taxes },
+    ...n.goals.map((goal, i) => ({ label: goal.title, value: goal.funded - past.goals[i].funded, color: CHART_COLORS[goal.kind] || CHART_COLORS.micro })),
+    ...(n.unassigned > 0 ? [{ label: 'Not yet assigned', value: n.unassigned - past.unassigned, color: CHART_COLORS.fees }] : []),
   ].filter((part) => part.value > 0);
 
   const goalItems = n.goals.map((goal) => `<li class="goal-list__item${goal.met ? ' is-met' : ''}">
@@ -450,17 +450,18 @@ function campaignBreakdown(site) {
 
   return `<div class="money-grid">
       <div class="money-card">
-        <h3>Raised so far</h3>
-        <p class="money-card__note">How every dollar we have received since we started is divided up${asOf}.${year ? ` That’s $${n.money(before)} from before ${escapeHtml(year)} and $${n.money(raised)} in ${escapeHtml(year)}.` : ''}</p>
+        <h3>${year ? `Raised in ${escapeHtml(year)}` : 'Raised so far'}</h3>
+        <p class="money-card__note">How every dollar we have received${year ? ` in ${escapeHtml(year)}` : ''} is divided up${asOf}.${carried.map((goal) => ` We also carried over $${n.money(goal.funded)} for ${escapeHtml(goal.name)}.`).join('')}</p>
         <div class="money-card__chart">
-        ${donutChart(raisedParts, 'Raised', `$${n.money(n.total)}`, `Donut chart of the $${n.money(n.total)} raised so far. The table beside it lists every amount.`)}
+        ${donutChart(raisedParts, 'Raised', `$${n.money(raised)}`, `Donut chart of the $${n.money(raised)} raised${year ? ` in ${escapeHtml(year)}` : ' so far'}. The table beside it lists every amount.`)}
         ${chartLegend(raisedParts)}
         </div>
         <h4 class="goal-list__title">Our goals, in order</h4>
         <ol class="goal-list">
           ${goalItems}
         </ol>
-        ${target > 0 ? `<p class="goal-list__note">Our $${n.money(target)} goal${year ? ` for ${escapeHtml(year)}` : ''} is what it takes to finish ${year ? 'the rest of ' : ''}this list, plus the ${n.taxPercent}% we set aside for taxes, rounded up to the next $100.</p>` : ''}
+        ${target > 0 ? `<p class="goal-list__note">Our $${n.money(target)} goal is what it takes to finish ${carried.length ? 'the rest of ' : ''}this list, plus the ${n.taxPercent}% we set aside for taxes, rounded up to the next $100.</p>` : ''}${c.note ? `
+        <p class="goal-list__note">${escapeHtml(c.note)}</p>` : ''}
       </div>${planCard}
     </div>`;
 }
