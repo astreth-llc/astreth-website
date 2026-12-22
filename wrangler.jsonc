@@ -3,6 +3,8 @@
 {
   "name": "astreth-website",
   "compatibility_date": "2026-10-01",
+  // Lets Cloudflare build a preview link for every branch other than main.
+  "previews": {},
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
