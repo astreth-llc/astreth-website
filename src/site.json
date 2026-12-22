@@ -44,13 +44,16 @@
         "note": ""
       },
       {
-        "title": "Before 2026",
+        "title": "2025",
         "status": "",
         "raised": "800",
-        "spent": "",
-        "carried_over": "",
+        "spent": "800",
+        "carried_over": "0",
         "carried_for": "",
-        "spending": [],
+        "spending": [
+          { "name": "Website and email marketing", "amount": "400" },
+          { "name": "Operating expenses (business tools, incorporation costs, taxes, etc.)", "amount": "400" }
+        ],
         "goals": [],
         "note": ""
       }

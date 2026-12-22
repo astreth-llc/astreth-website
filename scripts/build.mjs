@@ -469,7 +469,7 @@ function campaignBreakdown(site) {
 function financialHistory(site) {
   const years = site.history && Array.isArray(site.history.years) ? site.history.years : [];
   const num = (value) => Number(String(value == null ? '' : value).replace(/[^0-9.]/g, '')) || 0;
-  const figure = (value) => (value === undefined || value === '' ? '<span class="year-card__pending">Being finalized</span>' : `About $${num(value).toLocaleString('en-US')}`);
+  const figure = (value) => (value === undefined || value === '' ? '<span class="year-card__pending">Being finalized</span>' : num(value) === 0 ? '$0' : `About $${num(value).toLocaleString('en-US')}`);
   return years.map((year) => {
     const spending = (Array.isArray(year.spending) ? year.spending : []).map((item, index) => ({
       label: item.name, value: num(item.amount), color: CHART_ORDER[index % CHART_ORDER.length],
