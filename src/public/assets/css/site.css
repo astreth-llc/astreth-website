@@ -878,11 +878,12 @@ body.menu-open { overflow: hidden; }
 .back-strip__text a { color: var(--accent); }
 .money-grid { display: grid; gap: clamp(20px, 2.4vw, 32px); max-width: 1180px; margin: 0 auto; }
 @media (min-width: 900px) { .money-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-.money-card { min-width: 0; padding: clamp(24px, 2.6vw, 36px); border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--white); }
+.money-card { container-type: inline-size; min-width: 0; padding: clamp(24px, 2.6vw, 36px); border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--white); }
 .money-card h3 { margin: 0 0 0.3em; font-size: var(--fs-h3); color: var(--dark-accent); }
 .money-card__note { margin: 0 0 1.2em; color: var(--muted); }
 .money-card__chart { display: grid; gap: 20px; align-items: center; }
-@media (min-width: 520px) { .money-card__chart { grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); } }
+/* Chart beside table only when the card itself (not the screen) has room; otherwise the table spills out of the card */
+@container (min-width: 440px) { .money-card__chart { grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); } }
 .donut { display: block; width: 100%; max-width: 220px; height: auto; margin-inline: auto; transform: none; }
 .donut circle { transition: stroke-width 0.15s ease; }
 .donut circle:hover { stroke-width: 7.4; }
