@@ -36,7 +36,6 @@
             "title": "2026 operating costs",
             "result": "reached"
           },
-          { "title": "2027 operating costs", "result": "funded early" },
           {
             "title": "Co-op legal review",
             "result": "in progress, continuing into 2027"
@@ -70,7 +69,6 @@
     "tax_percent": 18,
     "goals": [
       { "title": "2026 operating costs", "short": "2026 costs", "name": "our 2026 operating costs", "amount": "500", "kind": "business" },
-      { "title": "2027 operating costs", "short": "2027 costs", "name": "our 2027 operating costs", "amount": "500", "kind": "business", "projected": true },
       { "title": "Co-op legal review", "short": "Legal review", "name": "our co-op legal review", "amount": "1,000", "kind": "micro",
         "description": "a lawyer’s review of our co-op contracts and related legal fees, so we can start offering co-op membership" }
     ],
